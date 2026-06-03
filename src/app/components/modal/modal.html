@@ -1,0 +1,22 @@
+@if (isOpen) {
+  <div class="overlay" (click)="onOverlayClick($event)">
+    <div class="modal">
+
+      <div class="modal-header">
+        <div class="modal-header-left">
+          <span class="modal-icon">{{ icon }}</span>
+          <div>
+            <h3>{{ title }}</h3>
+            <p>{{ subtitle }}</p>
+          </div>
+        </div>
+        <button class="close-btn" (click)="close()">✕</button>
+      </div>
+
+      <div class="modal-content">
+        <ng-content />
+      </div>
+
+    </div>
+  </div>
+}

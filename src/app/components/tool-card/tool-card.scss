@@ -1,0 +1,61 @@
+.tool-card {
+  background: #fff;
+  border-radius: 14px;
+  padding: 24px;
+  cursor: pointer;
+  border: 2px solid transparent;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+  transition: all 0.2s;
+  position: relative;
+
+  &:hover {
+    border-color: #e94560;
+    box-shadow: 0 6px 20px rgba(233,69,96,0.12);
+    transform: translateY(-2px);
+  }
+
+  &.disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+
+    &:hover {
+      border-color: transparent;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+      transform: none;
+    }
+  }
+}
+
+.card-icon {
+  font-size: 28px;
+  margin-bottom: 14px;
+}
+
+.card-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: #1a1a2e;
+  margin-bottom: 6px;
+}
+
+.card-desc {
+  font-size: 13px;
+  color: #888;
+  line-height: 1.5;
+}
+
+.card-badge {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 20px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+
+  &.badge-active { background: #e8f5e9; color: #2e7d32; }
+  &.badge-soon   { background: #fff8e1; color: #f57f17; }
+  &.badge-new    { background: #e3f2fd; color: #1565c0; }
+}  

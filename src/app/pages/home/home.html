@@ -1,0 +1,42 @@
+<app-header />
+
+<main class="main">
+  <div class="welcome">
+    <h2>Panel de herramientas internas</h2>
+    <p>Accedé a las herramientas del equipo GTA desde un solo lugar.</p>
+  </div>
+
+  <div class="search-bar">
+    <input
+      type="text"
+      [(ngModel)]="searchQuery"
+      placeholder="Buscar herramienta..."
+    />
+  </div>
+
+  <div class="section-title">Herramientas disponibles</div>
+
+  <div class="tools-grid">
+    @for (tool of filteredTools; track tool.id) {
+      <app-tool-card
+        [tool]="tool"
+        (toolClick)="onToolClick($event)"
+      />
+    }
+    <div class="card-new">
+      <span>+</span>
+      <p>Nueva herramienta</p>
+      <small>Próximamente</small>
+    </div>
+  </div>
+</main>
+
+<app-modal
+  [isOpen]="modalOpen"
+  [title]="activeTool_?.title || ''"
+  [icon]="activeTool_?.icon || ''"
+  [subtitle]="activeTool_?.description || ''"
+  (closed)="closeModal()"
+>
+
+</app-modal>

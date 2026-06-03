@@ -1,0 +1,211 @@
+@if (!embedded) { <app-header /> }
+
+<div class="page" [class.embedded]="embedded">
+
+  <!-- Config panel completo (solo modo standalone) -->
+  @if (!embedded) {
+    <div class="config-panel" [class.collapsed]="configCollapsed">
+      <div class="config-header" (click)="configCollapsed = !configCollapsed">
+        <span class="config-title">Configuración de Jira</span>
+        <span class="toggle-icon">{{ configCollapsed ? '▼' : '▲' }}</span>
+      </div>
+      @if (!configCollapsed) {
+        <div class="config-body">
+          <div class="config-row">
+            <input type="text" [(ngModel)]="config.jiraUrl" placeholder="URL de Jira" class="config-input config-input--wide" />
+            <input type="text" [(ngModel)]="config.email" placeholder="Email" class="config-input" />
+            <input type="password" [(ngModel)]="config.token" placeholder="API Token" class="config-input" />
+            <button class="btn-cargar" (click)="cargar()" [disabled]="loading || !config.jiraUrl || !config.email || !config.token">
+              {{ loading ? 'Cargando...' : 'Cargar estadísticas' }}
+            </button>
+          </div>
+          <div class="config-row config-row--jql">
+            <label class="jql-label">JQL</label>
+            <input type="text" [(ngModel)]="config.jql" class="config-input config-input--jql" />
+          </div>
+          @if (error) { <div class="error-msg">{{ error }}</div> }
+        </div>
+      }
+    </div>
+  }
+
+  <!-- Modo embebido: solo JQL + botón -->
+  @if (embedded) {
+    <div class="embedded-controls">
+      <label class="jql-label">JQL</label>
+      <input type="text" [(ngModel)]="config.jql" placeholder="JQL (opcional)" class="config-input config-input--jql" />
+      <button class="btn-cargar" (click)="cargar()" [disabled]="loading">
+        {{ loading ? 'Cargando...' : 'Cargar estadísticas' }}
+      </button>
+      @if (error) { <span class="error-inline">{{ error }}</span> }
+    </div>
+  }
+
+  <!-- Initial / loading state -->
+  @if (allTickets.length === 0 && !loading) {
+    <div class="empty-state">
+      <div class="empty-icon">📊</div>
+      <p>Configurá las credenciales y hacé clic en <strong>Cargar estadísticas</strong>.</p>
+    </div>
+  }
+
+  @if (loading && allTickets.length === 0) {
+    <div class="empty-state">
+      <div class="spinner"></div>
+      <p>Conectando con Jira...</p>
+    </div>
+  }
+
+  <!-- Stats content -->
+  @if (allTickets.length > 0) {
+    <div class="stats-page">
+
+      <!-- Loading progress bar -->
+      @if (loading) {
+        <div class="progress-bar-wrapper">
+          <div class="progress-bar-inner"></div>
+          <span class="progress-label">Cargando... {{ loadedCount }} tickets</span>
+        </div>
+      }
+
+      <!-- Updated at -->
+      @if (updatedAt) {
+        <div class="updated-at">Actualizado: {{ updatedAt | date:'dd/MM/yyyy HH:mm' }} — {{ loadedCount }} tickets cargados</div>
+      }
+
+      <!-- Summary cards -->
+      <div class="summary-cards">
+        <div class="card card--blue">
+          <div class="card-value">{{ totalActivos }}</div>
+          <div class="card-label">Total cargados</div>
+        </div>
+        <div class="card card--orange">
+          <div class="card-value">{{ sinAsignar }}</div>
+          <div class="card-label">Sin asignar</div>
+        </div>
+        <div class="card card--red">
+          <div class="card-value">{{ criticosYBloqueadores }}</div>
+          <div class="card-label">Bloqueadores + Críticos</div>
+        </div>
+        <div class="card card--purple">
+          <div class="card-value">{{ devueltos }}</div>
+          <div class="card-label">Devueltos al cliente</div>
+        </div>
+        <div class="card card--green">
+          <div class="card-value">{{ resueltosPendientes }}</div>
+          <div class="card-label">Resueltos (pend. validación)</div>
+        </div>
+      </div>
+
+      <!-- Charts grid -->
+      <div class="charts-grid">
+
+        <!-- By estado -->
+        <div class="chart-card">
+          <h3 class="chart-title">Por estado</h3>
+          <div class="bars">
+            @for (item of byStatus; track item.name) {
+              <div class="bar-row">
+                <div class="bar-label">{{ item.name }}</div>
+                <div class="bar-track">
+                  <div class="bar-fill bar-fill--primary" [style.width.%]="item.pct"></div>
+                </div>
+                <div class="bar-count">{{ item.count }}</div>
+              </div>
+            }
+          </div>
+        </div>
+
+        <!-- By prioridad -->
+        <div class="chart-card">
+          <h3 class="chart-title">Por prioridad</h3>
+          <div class="bars">
+            @for (item of byPriority; track item.name) {
+              <div class="bar-row">
+                <div class="bar-label">{{ item.name }}</div>
+                <div class="bar-track">
+                  <div class="bar-fill" [style.width.%]="item.pct" [style.background]="item.color"></div>
+                </div>
+                <div class="bar-count">{{ item.count }}</div>
+              </div>
+            }
+          </div>
+        </div>
+
+        <!-- By tipo -->
+        <div class="chart-card">
+          <h3 class="chart-title">Por tipo de reclamo</h3>
+          <div class="bars">
+            @for (item of byType; track item.name) {
+              <div class="bar-row">
+                <div class="bar-label">{{ item.name }}</div>
+                <div class="bar-track">
+                  <div class="bar-fill bar-fill--teal" [style.width.%]="item.pct"></div>
+                </div>
+                <div class="bar-count">{{ item.count }}</div>
+              </div>
+            }
+          </div>
+        </div>
+
+        <!-- By analista -->
+        <div class="chart-card">
+          <h3 class="chart-title">Por analista asignado</h3>
+          <div class="bars">
+            @for (item of byAnalyst; track item.name) {
+              <div class="bar-row">
+                <div class="bar-label">{{ item.name }}</div>
+                <div class="bar-track">
+                  <div class="bar-fill bar-fill--indigo" [style.width.%]="item.pct"></div>
+                </div>
+                <div class="bar-count">{{ item.count }}</div>
+              </div>
+            }
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Oldest critical tickets -->
+      @if (oldestCritical.length > 0) {
+        <div class="chart-card chart-card--full">
+          <h3 class="chart-title">Bloqueadores y críticos activos más antiguos</h3>
+          <table class="oldest-table">
+            <thead>
+              <tr>
+                <th>Clave</th>
+                <th>Título</th>
+                <th>Prioridad</th>
+                <th>Estado</th>
+                <th>Asignado a</th>
+                <th>Días abierto</th>
+                <th>Creado</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (ticket of oldestCritical; track ticket.key) {
+                <tr [class.row--critical]="ticket.fields.priority?.name === 'Bloqueadora'">
+                  <td class="ticket-key-cell">{{ ticket.key }}</td>
+                  <td class="ticket-summary-cell">{{ ticket.fields.summary }}</td>
+                  <td>
+                    <span class="priority-pill" [style.background]="priorityColor(ticket.fields.priority?.name || '')">
+                      {{ ticket.fields.priority?.name }}
+                    </span>
+                  </td>
+                  <td>{{ ticket.fields.status?.name }}</td>
+                  <td>{{ ticket.fields.assignee?.displayName || 'Sin asignar' }}</td>
+                  <td class="days-cell" [class.days--urgent]="ticket.daysOpen > 7">
+                    {{ ticket.daysOpen }}d
+                  </td>
+                  <td>{{ ticket.fields.created | date:'dd/MM/yyyy' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+
+    </div>
+  }
+
+</div>

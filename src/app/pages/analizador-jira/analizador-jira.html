@@ -1,0 +1,348 @@
+<app-header />
+
+<div class="page">
+
+  <!-- Tab bar -->
+  <div class="tab-bar">
+    <button class="tab-btn" [class.active]="activeTab === 'tickets'" (click)="activeTab = 'tickets'">
+      🎫 Tickets
+    </button>
+    <button class="tab-btn" [class.active]="activeTab === 'estadisticas'" (click)="activeTab = 'estadisticas'">
+      📊 Estadísticas
+    </button>
+  </div>
+
+  <!-- Config panel (compartido, visible en ambas pestañas) -->
+  <div class="config-panel" [class.collapsed]="configCollapsed">
+    <div class="config-header" (click)="configCollapsed = !configCollapsed">
+      <span class="config-title">Configuración de Jira</span>
+      <span class="toggle-icon">{{ configCollapsed ? '▼' : '▲' }}</span>
+    </div>
+    @if (!configCollapsed) {
+      <div class="config-body">
+        <div class="config-row">
+          <input
+            type="text"
+            [(ngModel)]="config.jiraUrl"
+            placeholder="URL de Jira (https://xxx.atlassian.net)"
+            class="config-input config-input--wide"
+          />
+          <input
+            type="text"
+            [(ngModel)]="config.email"
+            placeholder="Email"
+            class="config-input"
+          />
+          <input
+            type="password"
+            [(ngModel)]="config.token"
+            placeholder="API Token"
+            class="config-input"
+          />
+          <input
+            type="text"
+            [(ngModel)]="config.project"
+            placeholder="Proyecto"
+            class="config-input config-input--short"
+          />
+          <button
+            class="btn-connect"
+            [class.btn-connect--cancel]="loading"
+            (click)="conectar()"
+            [disabled]="!loading && (!config.jiraUrl || !config.email || !config.token)"
+          >
+            {{ loading ? 'Cancelar' : 'Conectar' }}
+          </button>
+        </div>
+        @if (activeTab === 'tickets') {
+          <div class="config-row config-row--jql">
+            <label class="jql-label">JQL</label>
+            <input
+              type="text"
+              [(ngModel)]="config.jql"
+              placeholder="JQL personalizado (opcional)"
+              class="config-input config-input--jql"
+            />
+          </div>
+        }
+        @if (error) {
+          <div class="error-msg">{{ error }}</div>
+        }
+      </div>
+    }
+  </div>
+
+  <!-- TAB: Tickets -->
+  @if (activeTab === 'tickets') {
+
+  <!-- Initial state -->
+  @if (tickets.length === 0 && !loading) {
+    <div class="initial-state">
+      <div class="initial-icon">🔍</div>
+      <p>Configurá las credenciales de Jira y hacé clic en <strong>Conectar</strong> para ver los tickets del proyecto.</p>
+    </div>
+  }
+
+  <!-- Loading state -->
+  @if (loading) {
+    <div class="initial-state">
+      <div class="spinner"></div>
+      <p>Conectando con Jira...</p>
+    </div>
+  }
+
+  <!-- Split panel -->
+  @if (tickets.length > 0) {
+    <div class="split-panel">
+
+      <!-- Left: ticket list -->
+      <div class="ticket-list-panel">
+        <div class="list-header">
+          <span class="list-title">
+            {{ config.project }} &middot; {{ tickets.length }} tickets
+          </span>
+          <input
+            type="text"
+            [(ngModel)]="searchQuery"
+            placeholder="Buscar..."
+            class="list-search"
+          />
+        </div>
+
+        <div class="status-filter-wrapper">
+          <button class="status-filter-btn" (click)="filterOpen = !filterOpen">
+            <span>Estado</span>
+            @if (activeStatuses.size > 0) {
+              <span class="filter-count">{{ activeStatuses.size }}</span>
+            }
+            <span class="filter-arrow">{{ filterOpen ? '▲' : '▼' }}</span>
+          </button>
+
+          @if (filterOpen) {
+            <div class="filter-backdrop" (click)="filterOpen = false"></div>
+            <div class="filter-dropdown">
+              @for (status of uniqueStatuses; track status) {
+                <label class="filter-option">
+                  <input
+                    type="checkbox"
+                    [checked]="activeStatuses.has(status)"
+                    (change)="toggleStatus(status)"
+                  />
+                  <span>{{ status }}</span>
+                </label>
+              }
+              @if (activeStatuses.size > 0) {
+                <div class="filter-divider"></div>
+                <button class="filter-clear" (click)="clearStatuses(); filterOpen = false">
+                  ✕ Limpiar filtros
+                </button>
+              }
+            </div>
+          }
+        </div>
+
+        <div class="list-count">
+          {{ filteredTickets.length }} de {{ tickets.length }} tickets
+        </div>
+
+        <div class="ticket-list">
+          @for (ticket of filteredTickets; track ticket.key) {
+            <div
+              class="ticket-item"
+              [class.active]="selectedKey === ticket.key"
+              (click)="selectTicket(ticket)"
+            >
+              <div class="ticket-item-top">
+                <span class="ticket-key">{{ ticket.key }}</span>
+                <span
+                  class="priority-dot"
+                  [class]="'priority-dot--' + priorityClass(ticket.fields.priority?.name)"
+                  [title]="ticket.fields.priority?.name"
+                ></span>
+              </div>
+              <div class="ticket-summary">{{ ticket.fields.summary }}</div>
+              <div class="ticket-item-bottom">
+                <span
+                  class="status-badge"
+                  [class]="'status-badge--' + statusClass(ticket.fields.status?.name)"
+                >{{ ticket.fields.status?.name }}</span>
+                <span class="ticket-assignee">
+                  {{ ticket.fields.assignee?.displayName || 'Sin asignar' }}
+                </span>
+              </div>
+            </div>
+          }
+          @if (filteredTickets.length === 0) {
+            <div class="list-empty">Sin resultados</div>
+          }
+        </div>
+
+        @if (nextPageToken) {
+          <button
+            class="btn-load-more"
+            (click)="cargarMas()"
+            [disabled]="loadingMore"
+          >
+            @if (loadingMore) {
+              Cargando...
+            } @else {
+              <span>Cargar 100 más</span>
+              <span class="load-more-count">{{ tickets.length }} cargados</span>
+            }
+          </button>
+        }
+      </div>
+
+      <!-- Right: ticket detail -->
+      <div class="ticket-detail-panel">
+
+        @if (loadingDetail) {
+          <div class="detail-loading">
+            <div class="spinner"></div>
+            <p>Cargando ticket...</p>
+          </div>
+        } @else if (!selectedTicket) {
+          <div class="detail-empty">
+            <p>Seleccioná un ticket de la lista para ver el detalle</p>
+          </div>
+        } @else {
+
+          <!-- Ticket header -->
+          <div class="ticket-header">
+            <div class="ticket-header-left">
+              <div class="ticket-header-meta">
+                <span class="ticket-key-badge">{{ selectedTicket.key }}</span>
+                <span class="ticket-type">{{ selectedTicket.fields.issuetype?.name }}</span>
+              </div>
+              <h2 class="ticket-title">{{ selectedTicket.fields.summary }}</h2>
+            </div>
+            <button
+              class="btn-analizar"
+              (click)="analizar()"
+              [disabled]="analyzing"
+            >
+              @if (analyzing) {
+                <span class="spinner spinner--sm"></span> Analizando...
+              } @else {
+                Analizar
+              }
+            </button>
+          </div>
+
+          <!-- Metadata -->
+          <div class="metadata-grid">
+            <div class="meta-item">
+              <label>Estado</label>
+              <span
+                class="status-badge"
+                [class]="'status-badge--' + statusClass(selectedTicket.fields.status?.name)"
+              >{{ selectedTicket.fields.status?.name }}</span>
+            </div>
+            <div class="meta-item">
+              <label>Prioridad</label>
+              <span class="meta-value">{{ selectedTicket.fields.priority?.name }}</span>
+            </div>
+            <div class="meta-item">
+              <label>Reportado por</label>
+              <span class="meta-value">{{ selectedTicket.fields.reporter?.displayName }}</span>
+            </div>
+            <div class="meta-item">
+              <label>Asignado a</label>
+              <span class="meta-value">{{ selectedTicket.fields.assignee?.displayName || 'Sin asignar' }}</span>
+            </div>
+            <div class="meta-item">
+              <label>Creado</label>
+              <span class="meta-value">{{ selectedTicket.fields.created | date:'dd/MM/yyyy HH:mm' }}</span>
+            </div>
+            <div class="meta-item">
+              <label>Actualizado</label>
+              <span class="meta-value">{{ selectedTicket.fields.updated | date:'dd/MM/yyyy HH:mm' }}</span>
+            </div>
+          </div>
+
+          <!-- Description -->
+          <div class="ticket-section">
+            <h3 class="section-label">Descripción</h3>
+            @if (selectedTicket.renderedFields?.description) {
+              <div class="jira-content" [innerHTML]="selectedTicket.renderedFields.description"></div>
+            } @else {
+              <p class="no-content">Sin descripción</p>
+            }
+          </div>
+
+          <!-- Attachments -->
+          @if (selectedTicket.fields.attachment?.length) {
+            <div class="ticket-section">
+              <h3 class="section-label">Adjuntos ({{ selectedTicket.fields.attachment.length }})</h3>
+              <div class="attachments-list">
+                @for (att of selectedTicket.fields.attachment; track att.id) {
+                  <div class="attachment-item">
+                    <span class="attachment-icon">{{ attachmentIcon(att.filename) }}</span>
+                    <span class="attachment-name">{{ att.filename }}</span>
+                    <span class="attachment-size">{{ formatSize(att.size) }}</span>
+                    @if (isTextAttachment(att)) {
+                      <span class="attachment-badge">incluido en análisis</span>
+                    }
+                  </div>
+                }
+              </div>
+            </div>
+          }
+
+          <!-- Comments -->
+          @if (selectedTicket.fields.comment?.comments?.length) {
+            <div class="ticket-section">
+              <h3 class="section-label">
+                Comentarios ({{ selectedTicket.fields.comment.comments.length }})
+              </h3>
+              <div class="comments-list">
+                @for (comment of selectedTicket.fields.comment.comments; track comment.id) {
+                  <div class="comment">
+                    <div class="comment-header">
+                      <strong>{{ comment.author?.displayName }}</strong>
+                      <span>{{ comment.created | date:'dd/MM/yyyy HH:mm' }}</span>
+                    </div>
+                    <div
+                      class="comment-body jira-content"
+                      [innerHTML]="getCommentHtml(comment, selectedTicket)"
+                    ></div>
+                  </div>
+                }
+              </div>
+            </div>
+          }
+
+          <!-- Analysis error -->
+          @if (analysisError) {
+            <div class="analysis-error">
+              <strong>Error al analizar:</strong> {{ analysisError }}
+            </div>
+          }
+
+          <!-- ITIL Analysis output -->
+          @if (analysis) {
+            <div class="itil-analysis">
+              <div class="itil-analysis-header">
+                <h3>Análisis ITIL</h3>
+                <button class="btn-copy" (click)="copyAnalysis()" title="Copiar análisis como texto">
+                  Copiar
+                </button>
+              </div>
+              <div class="analysis-content" [innerHTML]="analysisHtml"></div>
+            </div>
+          }
+
+        }
+      </div>
+    </div>
+  }
+  } <!-- end TAB: Tickets -->
+
+  <!-- TAB: Estadísticas -->
+  @if (activeTab === 'estadisticas') {
+    <div class="tab-content">
+      <app-estadisticas [embedded]="true" />
+    </div>
+  }
+
+</div>

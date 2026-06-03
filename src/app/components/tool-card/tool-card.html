@@ -1,0 +1,12 @@
+<div
+  class="tool-card"
+  [class.disabled]="!tool.enabled"
+  (click)="onClick()"
+>
+  <span class="card-badge" [class]="'badge-' + tool.badgeType">
+    {{ tool.badge }}
+  </span>
+  <div class="card-icon">{{ tool.icon }}</div>
+  <div class="card-title">{{ tool.title }}</div>
+  <div class="card-desc">{{ tool.description }}</div>
+</div>
