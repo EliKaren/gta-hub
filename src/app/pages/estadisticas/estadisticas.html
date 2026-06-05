@@ -29,15 +29,113 @@
     </div>
   }
 
-  <!-- Modo embebido: solo JQL + botón -->
+  <!-- Modo embebido -->
   @if (embedded) {
+
+    <!-- Banner de caché -->
+    @if (cacheTimestamp && allTickets.length > 0 && !loading) {
+      <div class="cache-banner">
+        🕐 Mostrando datos del {{ cacheTimestamp | date:'dd/MM/yyyy HH:mm' }} · {{ allTickets.length }} tickets
+        <button class="btn-refresh-cache" (click)="cargar()">↻ Actualizar</button>
+      </div>
+    }
+
+    <!-- Filtros guardados (siempre visible) -->
+    <div class="filters-bar">
+      <div class="filters-left">
+        <span class="filters-label">Filtros</span>
+        @for (view of savedViews; track view.name) {
+          @if (editingView?.name !== view.name) {
+            <button
+              class="view-btn"
+              [class.view-btn--active]="activeViewNames.has(view.name)"
+              (click)="toggleView(view)"
+              [title]="view.jql"
+            >{{ view.name }}</button>
+          }
+        }
+        @if (activeViewNames.size > 1) {
+          <span class="multi-badge">{{ activeViewNames.size }} combinados</span>
+          <button class="btn-clear-active" (click)="clearActiveViews()">✕ Limpiar</button>
+        }
+        <button class="btn-add-filter" (click)="openNewFilter()">+ Nuevo</button>
+      </div>
+      <button class="btn-manage-filters" (click)="showManager = !showManager" [class.active]="showManager">
+        ⚙ Gestionar
+      </button>
+    </div>
+
+    <!-- Panel de gestión de filtros (ABM) -->
+    @if (showManager) {
+      <div class="filter-manager">
+        <div class="manager-header">
+          <span class="manager-title">Gestión de filtros</span>
+          <button class="manager-close" (click)="showManager = false">✕</button>
+        </div>
+
+        <!-- Lista de filtros existentes -->
+        @if (savedViews.length === 0) {
+          <p class="manager-empty">No hay filtros guardados aún. Creá uno con el botón "Nuevo".</p>
+        }
+        @for (view of savedViews; track view.name) {
+          @if (editingView?.name === view.name) {
+            <!-- Modo edición inline -->
+            <div class="manager-edit-row">
+              <input class="manager-input manager-input--name" [(ngModel)]="editingView!.name" placeholder="Nombre" />
+              <input class="manager-input manager-input--jql" [(ngModel)]="editingView!.jql" placeholder="JQL" />
+              <button class="btn-edit-save" (click)="saveEditView()">Guardar</button>
+              <button class="btn-edit-cancel" (click)="editingView = null">Cancelar</button>
+            </div>
+          } @else {
+            <div class="manager-row">
+              <span class="manager-name" [class.manager-name--active]="activeViewNames.has(view.name)">{{ view.name }}</span>
+              <span class="manager-jql">{{ view.jql }}</span>
+              <button class="btn-edit-icon" (click)="startEdit(view)" title="Editar">✎</button>
+              <button class="btn-delete-icon" (click)="deleteView(view, $event)" title="Eliminar">🗑</button>
+            </div>
+          }
+        }
+
+        <!-- Formulario nuevo filtro -->
+        @if (showSaveInput) {
+          <div class="manager-new">
+            <span class="manager-new-label">Nuevo filtro</span>
+            <input class="manager-input manager-input--name" [(ngModel)]="newViewName" placeholder="Nombre del filtro" (keydown.enter)="saveView()" />
+            <input class="manager-input manager-input--jql" [(ngModel)]="newViewJql" placeholder="JQL" />
+            <button class="btn-edit-save" (click)="saveView()" [disabled]="!newViewName.trim() || !newViewJql.trim()">Guardar</button>
+            <button class="btn-edit-cancel" (click)="showSaveInput = false">Cancelar</button>
+          </div>
+        } @else {
+          <button class="btn-new-in-manager" (click)="openNewFilter()">+ Agregar filtro</button>
+        }
+      </div>
+    }
+
+    <!-- JQL libre + cargar -->
     <div class="embedded-controls">
       <label class="jql-label">JQL</label>
-      <input type="text" [(ngModel)]="config.jql" placeholder="JQL (opcional)" class="config-input config-input--jql" />
+      <input type="text" [(ngModel)]="config.jql" placeholder="JQL personalizado (opcional)" class="config-input config-input--jql" />
       <button class="btn-cargar" (click)="cargar()" [disabled]="loading">
-        {{ loading ? 'Cargando...' : 'Cargar estadísticas' }}
+        {{ loading ? 'Cargando...' : 'Cargar' }}
       </button>
       @if (error) { <span class="error-inline">{{ error }}</span> }
+    </div>
+
+    <!-- Filtros de fecha -->
+    <div class="date-filters">
+      <label class="jql-label">Fecha de</label>
+      <select class="date-select" [(ngModel)]="dateField">
+        <option value="created">Creación</option>
+        <option value="updated">Actualización</option>
+        <option value="devuelto">Devolución</option>
+      </select>
+      <label class="jql-label">Desde</label>
+      <input type="date" [(ngModel)]="dateFrom" class="config-input config-input--date" />
+      <label class="jql-label">Hasta</label>
+      <input type="date" [(ngModel)]="dateTo" class="config-input config-input--date" />
+      @if (dateFrom || dateTo) {
+        <button class="btn-clear-dates" (click)="clearDates()">✕</button>
+      }
     </div>
   }
 

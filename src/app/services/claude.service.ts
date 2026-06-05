@@ -5,7 +5,7 @@ import { JiraIssueDetail, JiraConfig } from './jira.service';
 @Injectable({ providedIn: 'root' })
 export class ClaudeService {
 
-  analyze(ticket: JiraIssueDetail, config: JiraConfig): Observable<string> {
+  analyze(ticket: JiraIssueDetail, config: JiraConfig, context = ''): Observable<string> {
     return new Observable<string>(observer => {
       const controller = new AbortController();
 
@@ -17,6 +17,7 @@ export class ClaudeService {
           jiraUrl: config.jiraUrl,
           email: config.email,
           token: config.token,
+          context,
         }),
         signal: controller.signal,
       }).then(async (response) => {

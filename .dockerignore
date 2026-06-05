@@ -1,0 +1,8 @@
+.claude/
+dist/
+node_modules/
+.git/
+*.md
+.env
+.env.*
+C:\Temp\

@@ -1,0 +1,169 @@
+<div class="status-page">
+
+  <!-- Toolbar -->
+  <div class="status-toolbar">
+    <div class="toolbar-left">
+      <label class="toolbar-label">Vista</label>
+      <select class="filter-select" [(ngModel)]="selectedFilter" (ngModelChange)="onFilterChange()" [compareWith]="compareFilters">
+        @for (f of filters; track f.id) {
+          <option [ngValue]="f">{{ f.nombre }}</option>
+        }
+      </select>
+    </div>
+    <div class="toolbar-right">
+      @if (loading) {
+        <span class="loading-badge">
+          <span class="spinner-sm"></span> Cargando...
+        </span>
+      } @else {
+        <span class="ticket-count">{{ tickets.length }} tickets</span>
+        <button class="btn-refresh" (click)="cargar()" title="Actualizar">↻</button>
+      }
+    </div>
+  </div>
+
+  @if (error) {
+    <div class="status-error">{{ error }}</div>
+  }
+
+  <!-- Kanban board -->
+  @if (!loading || tickets.length > 0) {
+    <div class="kanban-board">
+      @for (col of columns; track col.status) {
+        <div class="kanban-col">
+          <div class="col-header">
+            <span class="col-title">{{ col.status }}</span>
+            <span class="col-count">{{ col.tickets.length }}</span>
+          </div>
+          <div class="col-body">
+            @for (ticket of col.tickets; track ticket.key) {
+              <div class="ticket-card" (click)="openTicket(ticket)">
+                <div class="card-key">{{ ticket.key }}</div>
+                <div class="card-summary">{{ ticket.fields.summary }}</div>
+                <div class="card-footer">
+                  <span class="card-priority" [style.background]="priorityColor(ticket.fields.priority?.name)">
+                    {{ ticket.fields.priority?.name || 'TBD' }}
+                  </span>
+                  <span class="card-days" [class.card-days--urgent]="daysSince(ticket.fields.created) > 7">
+                    {{ daysSince(ticket.fields.created) }}d
+                  </span>
+                </div>
+                <div class="card-assignee">
+                  {{ ticket.fields.assignee?.displayName || 'Sin asignar' }}
+                </div>
+              </div>
+            }
+          </div>
+        </div>
+      }
+      @if (columns.length === 0 && !loading) {
+        <div class="kanban-empty">No hay tickets para mostrar con el filtro seleccionado.</div>
+      }
+    </div>
+  }
+
+  @if (nextPageToken && !loading) {
+    <div class="load-more-bar">
+      <button class="btn-load-more" (click)="cargarMas()" [disabled]="loadingMore">
+        {{ loadingMore ? 'Cargando...' : 'Cargar más tickets' }}
+      </button>
+    </div>
+  }
+
+</div>
+
+<!-- Modal detalle de ticket -->
+@if (modalOpen) {
+  <div class="modal-overlay" (click)="closeModal()">
+    <div class="modal-detail" (click)="$event.stopPropagation()">
+
+      <div class="modal-header">
+        <div>
+          @if (selectedTicket) {
+            <span class="modal-key">{{ selectedTicket.key }}</span>
+            <h2 class="modal-title">{{ selectedTicket.fields.summary }}</h2>
+          }
+        </div>
+        <button class="modal-close" (click)="closeModal()">✕</button>
+      </div>
+
+      @if (loadingDetail) {
+        <div class="modal-loading">
+          <div class="spinner"></div>
+          <span>Cargando ticket...</span>
+        </div>
+      }
+
+      @if (selectedTicket && !loadingDetail) {
+        <div class="modal-body">
+
+          <!-- Metadata -->
+          <div class="detail-meta">
+            <div class="meta-item"><label>Estado</label><span>{{ selectedTicket.fields.status?.name }}</span></div>
+            <div class="meta-item"><label>Prioridad</label>
+              <span class="priority-pill" [style.background]="priorityColor(selectedTicket.fields.priority?.name)">
+                {{ selectedTicket.fields.priority?.name }}
+              </span>
+            </div>
+            <div class="meta-item"><label>Tipo</label><span>{{ selectedTicket.fields.issuetype?.name }}</span></div>
+            <div class="meta-item"><label>Asignado a</label><span>{{ selectedTicket.fields.assignee?.displayName || 'Sin asignar' }}</span></div>
+            <div class="meta-item"><label>Reportado por</label><span>{{ selectedTicket.fields.reporter?.displayName }}</span></div>
+            <div class="meta-item"><label>Creado</label><span>{{ selectedTicket.fields.created | date:'dd/MM/yyyy HH:mm' }}</span></div>
+            <div class="meta-item"><label>Actualizado</label><span>{{ selectedTicket.fields.updated | date:'dd/MM/yyyy HH:mm' }}</span></div>
+          </div>
+
+          <!-- Issues vinculados -->
+          @if (selectedTicket.fields.issuelinks?.length) {
+            <div class="detail-section">
+              <h3 class="section-title">Issues vinculados</h3>
+              <div class="linked-issues">
+                @for (link of selectedTicket.fields.issuelinks; track link.id) {
+                  @if (getLinkedIssue(link); as issue) {
+                    <div class="linked-issue">
+                      <span class="link-type">{{ getLinkLabel(link) }}</span>
+                      <span class="link-key">{{ issue.key }}</span>
+                      <span class="link-summary">{{ issue.fields?.summary }}</span>
+                      <span class="link-status">{{ issue.fields?.status?.name }}</span>
+                    </div>
+                  }
+                }
+              </div>
+            </div>
+          }
+
+          <!-- Descripción -->
+          <div class="detail-section">
+            <h3 class="section-title">Descripción</h3>
+            @if (selectedTicket.renderedFields?.description) {
+              <div class="jira-content" [innerHTML]="selectedTicket.renderedFields.description"></div>
+            } @else {
+              <p class="no-content">Sin descripción</p>
+            }
+          </div>
+
+          <!-- Comentarios -->
+          @if (selectedTicket.fields.comment?.comments?.length) {
+            <div class="detail-section">
+              <h3 class="section-title">Comentarios ({{ selectedTicket.fields.comment.comments.length }})</h3>
+              <div class="comments-list">
+                @for (comment of selectedTicket.fields.comment.comments; track comment.id) {
+                  <div class="comment">
+                    <div class="comment-header">
+                      <strong>{{ comment.author?.displayName }}</strong>
+                      <span>{{ comment.created | date:'dd/MM/yyyy HH:mm' }}</span>
+                    </div>
+                    <div class="comment-body jira-content"
+                         [innerHTML]="getCommentHtml(comment.id)">
+                    </div>
+                  </div>
+                }
+              </div>
+            </div>
+          }
+
+        </div>
+      }
+
+    </div>
+  </div>
+}

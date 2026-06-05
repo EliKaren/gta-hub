@@ -52,6 +52,14 @@ export interface JiraIssueDetail extends JiraIssue {
       total: number;
     };
     attachment: JiraAttachment[];
+    issuelinks: any[];
+    customfield_10601?: { value: string } | string | null; // País
+    customfield_10800?: { value: string } | null;          // Base
+    customfield_11401?: string | null;                     // Nº Empresa principal
+    customfield_11001?: string | null;                     // Local
+    customfield_11002?: string | null;                     // Nº Caja
+    customfield_11000?: { value: string } | null;          // Origen Reclamo
+    versions?: { name: string }[];                         // Versiones afectadas
   };
   renderedFields: {
     description: string;
@@ -83,5 +91,11 @@ export class JiraService {
   getIssueDetail(key: string): Observable<JiraIssueDetail> {
     return this.http.post<JiraIssueDetail>('/api/jira/issue', { ...this.config, key })
       .pipe(timeout(20000));
+  }
+
+  addInternalComment(key: string, comment: string): Observable<{ id: string; created: string }> {
+    return this.http.post<{ id: string; created: string }>('/api/jira/comment', {
+      ...this.config, issueKey: key, comment
+    }).pipe(timeout(30000));
   }
 }

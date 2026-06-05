@@ -1,0 +1,27 @@
+[
+  {
+    "id": "todos-activos",
+    "nombre": "Todos los activos",
+    "jql": "project = SN3 AND status IN (\"Pendiente Asignar\", \"Asignado\", \"En Análisis\", \"Escalated\", \"Derivado a desarrollo (Pendiente)\", \"Derivado a desarrollo (En curso)\", \"Próximo a liberar\", \"Resuelto\", \"Devuelto\") ORDER BY priority ASC, created ASC"
+  },
+  {
+    "id": "bloqueadores-criticos",
+    "nombre": "Bloqueadores y Críticos",
+    "jql": "project = SN3 AND priority IN (Bloqueadora, Crítica) AND statusCategory != Done ORDER BY created ASC"
+  },
+  {
+    "id": "en-desarrollo",
+    "nombre": "En desarrollo",
+    "jql": "project = SN3 AND status IN (\"Derivado a desarrollo (Pendiente)\", \"Derivado a desarrollo (En curso)\") ORDER BY priority ASC, created ASC"
+  },
+  {
+    "id": "pendientes-asignar",
+    "nombre": "Pendientes de asignación",
+    "jql": "project = SN3 AND status = \"Pendiente Asignar\" ORDER BY priority ASC, created ASC"
+  },
+  {
+    "id": "devueltos",
+    "nombre": "Devueltos al cliente",
+    "jql": "project = SN3 AND status = Devuelto ORDER BY updated DESC"
+  }
+]

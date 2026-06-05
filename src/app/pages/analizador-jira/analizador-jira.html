@@ -10,6 +10,9 @@
     <button class="tab-btn" [class.active]="activeTab === 'estadisticas'" (click)="activeTab = 'estadisticas'">
       📊 Estadísticas
     </button>
+    <button class="tab-btn" [class.active]="activeTab === 'status'" (click)="activeTab = 'status'">
+      📋 Status
+    </button>
   </div>
 
   <!-- Config panel (compartido, visible en ambas pestañas) -->
@@ -216,17 +219,21 @@
               </div>
               <h2 class="ticket-title">{{ selectedTicket.fields.summary }}</h2>
             </div>
-            <button
-              class="btn-analizar"
-              (click)="analizar()"
-              [disabled]="analyzing"
-            >
+            <div class="analizar-actions">
               @if (analyzing) {
-                <span class="spinner spinner--sm"></span> Analizando...
+                <button class="btn-analizar" disabled>
+                  <span class="spinner spinner--sm"></span> Analizando...
+                </button>
+              } @else if (savedAnalysisDate) {
+                <button class="btn-analizar btn-analizar--secondary" (click)="analizar()">
+                  ↻ Reanalizar
+                </button>
               } @else {
-                Analizar
+                <button class="btn-analizar" (click)="analizar()">
+                  Analizar
+                </button>
               }
-            </button>
+            </div>
           </div>
 
           <!-- Metadata -->
@@ -258,6 +265,42 @@
               <label>Actualizado</label>
               <span class="meta-value">{{ selectedTicket.fields.updated | date:'dd/MM/yyyy HH:mm' }}</span>
             </div>
+            @if (selectedTicket.fields.customfield_10601) {
+              <div class="meta-item">
+                <label>País</label>
+                <span class="meta-value">{{ customField(selectedTicket.fields.customfield_10601) }}</span>
+              </div>
+            }
+            @if (selectedTicket.fields.customfield_10800) {
+              <div class="meta-item">
+                <label>Base</label>
+                <span class="meta-value">{{ customField(selectedTicket.fields.customfield_10800) }}</span>
+              </div>
+            }
+            @if (selectedTicket.fields.customfield_11401) {
+              <div class="meta-item">
+                <label>Empresa</label>
+                <span class="meta-value">{{ customField(selectedTicket.fields.customfield_11401) }}</span>
+              </div>
+            }
+            @if (selectedTicket.fields.customfield_11001) {
+              <div class="meta-item">
+                <label>Local</label>
+                <span class="meta-value">{{ customField(selectedTicket.fields.customfield_11001) }}</span>
+              </div>
+            }
+            @if (selectedTicket.fields.customfield_11002) {
+              <div class="meta-item">
+                <label>Nº Caja</label>
+                <span class="meta-value">{{ customField(selectedTicket.fields.customfield_11002) }}</span>
+              </div>
+            }
+            @if (selectedTicket.fields.versions?.length) {
+              <div class="meta-item">
+                <label>Versiones</label>
+                <span class="meta-value">{{ customField(selectedTicket.fields.versions) }}</span>
+              </div>
+            }
           </div>
 
           <!-- Description -->
@@ -312,6 +355,28 @@
             </div>
           }
 
+          <!-- Contexto adicional para reanálisis -->
+          <div class="context-section">
+            <button class="context-toggle" (click)="showContext = !showContext">
+              {{ showContext ? '▼' : '▶' }} Contexto adicional
+              @if (ticketContext) { <span class="context-badge">●</span> }
+            </button>
+            @if (showContext) {
+              <div class="context-body">
+                <p class="context-hint">Este texto se incluirá como contexto adicional cada vez que reanalizás este ticket.</p>
+                <textarea
+                  class="context-textarea"
+                  [(ngModel)]="ticketContext"
+                  placeholder="Ej: El cliente confirmó que usa versión 10.3.20 en todas las cajas. El problema ocurre solo en cajas con impresora fiscal..."
+                  rows="4"
+                ></textarea>
+                <button class="btn-save-context" [class.btn-save-context--saved]="contextSaved" (click)="saveTicketContext()">
+                  {{ contextSaved ? '✓ Guardado' : 'Guardar contexto' }}
+                </button>
+              </div>
+            }
+          </div>
+
           <!-- Analysis error -->
           @if (analysisError) {
             <div class="analysis-error">
@@ -320,15 +385,90 @@
           }
 
           <!-- ITIL Analysis output -->
-          @if (analysis) {
+          @if (ticketUpdatedSinceAnalysis && analysis) {
+            <div class="analysis-stale-warning">
+              ⚠️ El ticket fue actualizado después del último análisis. Considerá reranalizar.
+            </div>
+          }
+
+          @if (analyzing && analysis) {
             <div class="itil-analysis">
               <div class="itil-analysis-header">
-                <h3>Análisis ITIL</h3>
-                <button class="btn-copy" (click)="copyAnalysis()" title="Copiar análisis como texto">
-                  Copiar
-                </button>
+                <div>
+                  <h3>Análisis ITIL</h3>
+                  <span class="analysis-date">Generando...</span>
+                </div>
               </div>
-              <div class="analysis-content" [innerHTML]="analysisHtml"></div>
+              <div class="streaming-text">{{ analysis }}<span class="streaming-cursor">▋</span></div>
+            </div>
+          }
+
+          @if (!analyzing && analysis) {
+            <div class="itil-analysis">
+              <div class="itil-analysis-header">
+                <div>
+                  <h3>Análisis ITIL</h3>
+                  @if (savedAnalysisDate) {
+                    <span class="analysis-date">{{ savedAnalysisDate | date:'dd/MM/yyyy HH:mm' }}</span>
+                  }
+                </div>
+                <div class="analysis-header-actions">
+                  @if (!editingAnalysis) {
+                    <button class="btn-copy" [class.btn-copy--done]="copied" (click)="copyAnalysis()" title="Copiar análisis completo">
+                      {{ copied ? '✓ Copiado' : 'Copiar todo' }}
+                    </button>
+                    <button class="btn-edit-analysis" (click)="startEdit()" title="Editar antes de enviar">✎ Editar</button>
+                    @if (analysis) {
+                      <button
+                        class="btn-add-jira"
+                        [class.btn-add-jira--success]="commentStatus === 'success'"
+                        [class.btn-add-jira--error]="commentStatus === 'error'"
+                        (click)="addToJira()"
+                        [disabled]="commentStatus === 'adding'"
+                        [title]="commentStatus === 'error' ? commentError : 'Agregar análisis como nota interna en ' + selectedTicket?.key"
+                      >
+                        @if (commentStatus === 'adding') { ⏳ Agregando... }
+                        @else if (commentStatus === 'success') { ✓ Agregado en Jira }
+                        @else if (commentStatus === 'error') { ✗ Error }
+                        @else { 📝 Agregar a Jira (interno) }
+                      </button>
+                    }
+                  } @else {
+                    <button class="btn-save-edit" (click)="saveEdit()">✓ Guardar cambios</button>
+                    <button class="btn-cancel-edit" (click)="cancelEdit()">✕ Cancelar</button>
+                  }
+                </div>
+              </div>
+
+              @if (editingAnalysis) {
+                <textarea
+                  class="analysis-editor"
+                  [(ngModel)]="editableText"
+                  placeholder="Editá el análisis aquí..."
+                  rows="20"
+                ></textarea>
+              }
+
+              @if (!editingAnalysis && analysisSections.length > 0) {
+                <div class="analysis-sections">
+                  @for (section of analysisSections; track section.title) {
+                    <div class="analysis-section">
+                      <div class="analysis-section-header">
+                        <h4 class="analysis-section-title">{{ section.title }}</h4>
+                        <button
+                          class="btn-copy-section"
+                          [class.btn-copy-section--done]="section.copied"
+                          (click)="copySection(section)"
+                          title="Copiar esta sección"
+                        >{{ section.copied ? '✓' : 'Copiar' }}</button>
+                      </div>
+                      <div class="analysis-section-body" [innerHTML]="section.contentHtml"></div>
+                    </div>
+                  }
+                </div>
+              } @else {
+                <div class="analysis-content" [innerHTML]="analysisHtml"></div>
+              }
             </div>
           }
 
@@ -338,10 +478,15 @@
   }
   } <!-- end TAB: Tickets -->
 
-  <!-- TAB: Estadísticas -->
-  @if (activeTab === 'estadisticas') {
+  <!-- TAB: Estadísticas (siempre montado, ocultado con CSS para preservar estado) -->
+  <div class="tab-content" [style.display]="activeTab === 'estadisticas' ? 'flex' : 'none'">
+    <app-estadisticas [embedded]="true" />
+  </div>
+
+  <!-- TAB: Status -->
+  @if (activeTab === 'status') {
     <div class="tab-content">
-      <app-estadisticas [embedded]="true" />
+      <app-status-page />
     </div>
   }
 
